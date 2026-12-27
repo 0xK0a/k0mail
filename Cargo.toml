@@ -1,0 +1,19 @@
+[package]
+name = "k0mail"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+description = "Small IMAP/SMTP mail CLI"
+license = "MIT"
+repository = "https://github.com/0xK0a/k0mail"
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4.6", features = ["derive"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "native-tls"] }
+mail-parser = { version = "1.1", features = ["full_encoding"] }
+mime_guess = "2"
+native-tls = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
