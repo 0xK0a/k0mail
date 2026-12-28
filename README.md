@@ -115,6 +115,8 @@ Credentials live in `~/.config/k0mail/credentials.yml` (mode `600`):
 ```yaml
 user: user@example.com
 pass: your-password
+# optional sender address for sent mail (defaults to `user`)
+from: me@example.net
 # optional overrides
 imap_host: imap.example.com
 imap_port: 993
@@ -131,6 +133,7 @@ quotes stripped. Environment variables override the file:
 | `K0MAIL_CREDS_FILE` | credentials YAML path |
 | `K0MAIL_USER` | override `user` |
 | `K0MAIL_PASS` | override `pass` |
+| `K0MAIL_FROM` | override `from` (default sender address) |
 | `K0MAIL_IMAP_HOST` / `K0MAIL_IMAP_PORT` | IMAP host and port (default 993) |
 | `K0MAIL_SMTP_HOST` / `K0MAIL_SMTP_PORT` | SMTP host and port (default 465) |
 | `K0MAIL_TIMEOUT` | network timeout in seconds |

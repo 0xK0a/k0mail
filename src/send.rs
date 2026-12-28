@@ -48,7 +48,8 @@ pub fn build_message(
     let sender_text = params
         .from
         .as_deref()
-        .unwrap_or_else(|| config.user())
+        .or(config.from())
+        .unwrap_or(config.user())
         .trim();
     let sender = parse_mailbox(sender_text)?;
     let to = parse_mailboxes(&params.to)?;
@@ -261,6 +262,7 @@ fn map_smtp_error(err: &SmtpError, action: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::load_config;
 
     fn test_config() -> Config {
         crate::config::load_config(
@@ -324,6 +326,37 @@ mod tests {
             ..SendParams::default()
         };
         assert!(build_message(&test_config(), &params, true).is_err());
+    }
+
+    #[test]
+    fn config_from_overrides_user_sender() {
+        let config = load_config(
+            Some("/nonexistent/k0mail-from-creds.yml"),
+            &[
+                ("K0MAIL_USER".to_string(), "user@example.com".to_string()),
+                ("K0MAIL_PASS".to_string(), "p".to_string()),
+                ("K0MAIL_FROM".to_string(), "k0akuma@waifu.club".to_string()),
+            ]
+            .into_iter()
+            .collect::<std::collections::BTreeMap<String, String>>(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(config.from(), Some("k0akuma@waifu.club"));
+        let params = SendParams {
+            to: vec!["a@example.com".to_string()],
+            subject: "test".to_string(),
+            body: "hello".to_string(),
+            ..SendParams::default()
+        };
+        let built = build_message(&config, &params, false).unwrap();
+        assert_eq!(built.sender.email.to_string(), "k0akuma@waifu.club");
+        let params = SendParams {
+            from: Some("other@example.com".to_string()),
+            ..params
+        };
+        let built = build_message(&config, &params, false).unwrap();
+        assert_eq!(built.sender.email.to_string(), "other@example.com");
     }
 
     #[test]

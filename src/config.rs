@@ -7,9 +7,9 @@ use std::time::Duration;
 use crate::error::{Error, Result};
 
 pub const DEFAULT_CREDS_PATH: &str = "~/.config/k0mail/credentials.yml";
-pub const DEFAULT_IMAP_HOST: &str = "mail.cock.li";
+pub const DEFAULT_IMAP_HOST: &str = "imap.zoho.com";
 pub const DEFAULT_IMAP_PORT: u16 = 993;
-pub const DEFAULT_SMTP_HOST: &str = "mail.cock.li";
+pub const DEFAULT_SMTP_HOST: &str = "smtp.zoho.com";
 pub const DEFAULT_SMTP_PORT: u16 = 465;
 pub const DEFAULT_TIMEOUT_SECS: f64 = 30.0;
 
@@ -17,6 +17,7 @@ pub const DEFAULT_TIMEOUT_SECS: f64 = 30.0;
 pub struct Config {
     user: String,
     password: String,
+    from: Option<String>,
     imap_host: String,
     imap_port: u16,
     smtp_host: String,
@@ -31,6 +32,10 @@ impl Config {
 
     pub fn password(&self) -> &str {
         &self.password
+    }
+
+    pub fn from(&self) -> Option<&str> {
+        self.from.as_deref()
     }
 
     pub fn imap_host(&self) -> &str {
@@ -58,6 +63,7 @@ impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
             .field("user", &self.user)
+            .field("from", &self.from)
             .field("imap_host", &self.imap_host)
             .field("imap_port", &self.imap_port)
             .field("smtp_host", &self.smtp_host)
@@ -144,6 +150,8 @@ pub fn load_config(
         )));
     }
 
+    let from = env_or_file(env, "K0MAIL_FROM", &values, "from")
+        .filter(|v| !v.is_empty());
     let imap_host = env_or_file(env, "K0MAIL_IMAP_HOST", &values, "imap_host")
         .unwrap_or_else(|| DEFAULT_IMAP_HOST.to_string());
     let smtp_host = env_or_file(env, "K0MAIL_SMTP_HOST", &values, "smtp_host")
@@ -167,6 +175,7 @@ pub fn load_config(
     Ok(Config {
         user,
         password,
+        from,
         imap_host,
         imap_port,
         smtp_host,
@@ -360,6 +369,7 @@ mod tests {
         let config = Config {
             user: "u@example.com".to_string(),
             password: "super-secret".to_string(),
+            from: None,
             imap_host: DEFAULT_IMAP_HOST.to_string(),
             imap_port: DEFAULT_IMAP_PORT,
             smtp_host: DEFAULT_SMTP_HOST.to_string(),
