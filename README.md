@@ -95,7 +95,9 @@ k0mail send --to you@example.com --subject "test" --body "hi" --dry-run
 k0mail send --to you@example.com --subject "test" --body "hi" --save-sent
 ```
 
-`--body-file -` reads the body from stdin. `--html` sends the body as HTML.
+On success it prints the server's reply after `SMTP response:`, including the
+queue id when the server returns one. `--body-file -` reads the body from
+stdin. `--html` sends the body as HTML.
 `--from ADDR` overrides the sender and `--reply-to ADDR` sets Reply-To.
 `--reply-to-uid UID` reads the original message (from `--mailbox`, default
 INBOX) and fills in To, Subject, In-Reply-To, and References unless you

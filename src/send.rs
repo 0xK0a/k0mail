@@ -9,6 +9,7 @@ use lettre::message::{
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::transport::smtp::response::Response;
 use lettre::{SmtpTransport, Transport};
 
 use crate::config::Config;
@@ -187,7 +188,7 @@ fn make_message_id(domain: &str) -> String {
     )
 }
 
-pub fn send_message(config: &Config, built: &BuiltMessage) -> Result<()> {
+pub fn send_message(config: &Config, built: &BuiltMessage) -> Result<String> {
     let transport = build_transport(config)?;
     let envelope = Envelope::new(
         Some(built.sender.email.clone()),
@@ -198,10 +199,20 @@ pub fn send_message(config: &Config, built: &BuiltMessage) -> Result<()> {
             .collect(),
     )
     .map_err(|err| Error::Send(format!("cannot build envelope: {err}")))?;
-    transport
+    let response = transport
         .send_raw(&envelope, &built.message.formatted())
         .map_err(|err| map_smtp_error(&err, "send"))?;
-    Ok(())
+    Ok(format_response(&response))
+}
+
+fn format_response(response: &Response) -> String {
+    let code = response.code();
+    let message = response.message().collect::<Vec<&str>>().join(" ");
+    if message.is_empty() {
+        code.to_string()
+    } else {
+        format!("{code} {message}")
+    }
 }
 
 pub fn check_smtp(config: &Config) -> Result<()> {
@@ -313,6 +324,29 @@ mod tests {
             ..SendParams::default()
         };
         assert!(build_message(&test_config(), &params, true).is_err());
+    }
+
+    #[test]
+    fn format_response_joins_message_lines() {
+        use lettre::transport::smtp::response::{
+            Category, Code, Detail, Severity,
+        };
+
+        let code = Code::new(
+            Severity::PositiveCompletion,
+            Category::MailSystem,
+            Detail::Zero,
+        );
+        let queued =
+            Response::new(code, vec!["2.0.0 Ok: queued as ABC123".to_string()]);
+        assert_eq!(format_response(&queued), "250 2.0.0 Ok: queued as ABC123");
+        let empty = Response::new(code, Vec::new());
+        assert_eq!(format_response(&empty), "250");
+        let multi = Response::new(
+            code,
+            vec!["first".to_string(), "second".to_string()],
+        );
+        assert_eq!(format_response(&multi), "250 first second");
     }
 
     #[test]

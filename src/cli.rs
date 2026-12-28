@@ -656,7 +656,7 @@ fn cmd_send(global: &GlobalArgs, args: &SendArgs) -> Result<()> {
         return Ok(());
     }
     let built = send::build_message(&config, &params, false)?;
-    send::send_message(&config, &built)?;
+    let response = send::send_message(&config, &built)?;
     let recipients: Vec<String> = to
         .iter()
         .chain(args.cc.iter())
@@ -665,6 +665,7 @@ fn cmd_send(global: &GlobalArgs, args: &SendArgs) -> Result<()> {
         .filter(|value| !value.is_empty())
         .collect();
     println!("Sent to {}", recipients.join(", "));
+    println!("SMTP response: {response}");
     if args.save_sent {
         save_sent_copy(&config, &built);
     }
