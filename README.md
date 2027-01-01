@@ -82,6 +82,20 @@ Reading uses `EXAMINE` and `BODY.PEEK[...]`, so messages stay unread unless
 `--mark-seen` is passed. Attachment names are reduced to safe basenames and
 collisions get numeric suffixes.
 
+### move
+
+Move a message to another mailbox (default destination: Trash).
+
+```sh
+k0mail move 20                      # move UID 20 from INBOX to Trash
+k0mail move 20 --to Archive         # move to another mailbox
+k0mail move 20 --delete             # move, then delete it in the destination
+```
+
+Moves use IMAP `MOVE` when the server supports it, falling back to copy plus
+delete with expunge otherwise. `--delete` finds the message in the destination
+by Message-ID and expunges it there, so it is gone for good.
+
 ### send
 
 Compose and send a message over SMTPS or STARTTLS.
@@ -177,8 +191,6 @@ servers built from the same common stack (Dovecot IMAP, Postfix SMTP):
 | POP3 | `995` | `110` |
 | SMTP submission | `465` | `587` |
 | MX (inbound only) | - | `25`/`587` |
-
-k0mail never moves or deletes messages.
 
 ## License
 

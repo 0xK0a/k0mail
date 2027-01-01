@@ -54,6 +54,8 @@ enum Command {
     Search(SearchArgs),
     #[command(about = "read a message by UID")]
     Read(ReadArgs),
+    #[command(about = "move a message to another mailbox")]
+    Move(MoveArgs),
     #[command(about = "send a message over SMTPS")]
     Send(SendArgs),
 }
@@ -147,6 +149,26 @@ struct ReadArgs {
 }
 
 #[derive(Args)]
+struct MoveArgs {
+    #[arg(help = "message UID")]
+    uid: u64,
+    #[arg(
+        long,
+        default_value = "INBOX",
+        help = "mailbox name (default: INBOX)"
+    )]
+    mailbox: String,
+    #[arg(
+        long,
+        default_value = "Trash",
+        help = "destination mailbox (default: Trash)"
+    )]
+    to: String,
+    #[arg(long, help = "delete the message in the destination mailbox")]
+    delete: bool,
+}
+
+#[derive(Args)]
 struct SendArgs {
     #[arg(long, value_name = "ADDR", help = "recipient (repeatable)")]
     to: Vec<String>,
@@ -207,6 +229,7 @@ pub fn run(cli: Cli) -> Result<()> {
         Command::List(args) => cmd_list(&global, &args),
         Command::Search(args) => cmd_search(&global, &args),
         Command::Read(args) => cmd_read(&global, &args),
+        Command::Move(args) => cmd_move(&global, &args),
         Command::Send(args) => cmd_send(&global, &args),
     }
 }
@@ -599,6 +622,23 @@ fn cmd_read(global: &GlobalArgs, args: &ReadArgs) -> Result<()> {
     Ok(())
 }
 
+fn cmd_move(global: &GlobalArgs, args: &MoveArgs) -> Result<()> {
+    let config = load_config_for(global)?;
+    imap::move_message(
+        &config,
+        &args.mailbox,
+        args.uid,
+        &args.to,
+        args.delete,
+    )?;
+    if args.delete {
+        println!("Moved UID {} to {} and deleted it", args.uid, args.to);
+    } else {
+        println!("Moved UID {} to {}", args.uid, args.to);
+    }
+    Ok(())
+}
+
 fn write_raw(raw: &[u8]) -> Result<()> {
     let stdout = std::io::stdout();
     let mut handle = stdout.lock();
@@ -827,6 +867,19 @@ mod tests {
                 "27-Dec-2026".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn move_args_parse() {
+        let cli = Cli::parse_from([
+            "k0mail", "move", "20", "--to", "Trash", "--delete",
+        ]);
+        let Command::Move(args) = cli.command else {
+            panic!("expected move");
+        };
+        assert_eq!(args.uid, 20);
+        assert_eq!(args.to, "Trash");
+        assert!(args.delete);
     }
 
     #[test]

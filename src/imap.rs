@@ -405,6 +405,68 @@ impl ImapClient {
             reply.detail
         )))
     }
+
+    fn move_message(&mut self, uid: u64, target: &str) -> Result<()> {
+        let quoted = quote_imap_string(target)?;
+        let reply = self.command(&format!("UID MOVE {uid} {quoted}"))?;
+        if reply.ok {
+            return Ok(());
+        }
+        // Fallback for servers without MOVE: copy, then delete the source.
+        self.copy_message(uid, target)?;
+        self.mark_deleted(uid)?;
+        self.expunge()
+    }
+
+    fn copy_message(&mut self, uid: u64, target: &str) -> Result<()> {
+        let quoted = quote_imap_string(target)?;
+        let reply = self.command(&format!("UID COPY {uid} {quoted}"))?;
+        if reply.ok {
+            return Ok(());
+        }
+        Err(Error::Imap(format!(
+            "COPY UID {uid} failed: {}",
+            reply.detail
+        )))
+    }
+
+    fn mark_deleted(&mut self, uid: u64) -> Result<()> {
+        let reply = self
+            .command(&format!("UID STORE {uid} +FLAGS.SILENT (\\Deleted)"))?;
+        if reply.ok {
+            return Ok(());
+        }
+        Err(Error::Imap(format!(
+            "STORE UID {uid} failed: {}",
+            reply.detail
+        )))
+    }
+
+    fn expunge(&mut self) -> Result<()> {
+        let reply = self.command("EXPUNGE")?;
+        if reply.ok {
+            return Ok(());
+        }
+        Err(Error::Imap(format!("EXPUNGE failed: {}", reply.detail)))
+    }
+
+    fn delete_in_mailbox(
+        &mut self,
+        mailbox: &str,
+        message_id: &str,
+    ) -> Result<()> {
+        self.select_mailbox(mailbox, false)?;
+        let terms = vec![
+            "HEADER".to_string(),
+            "MESSAGE-ID".to_string(),
+            quote_imap_string(message_id)?,
+        ];
+        let uids = self.search_uids(&terms)?;
+        for uid in uids {
+            self.mark_deleted(uid)?;
+        }
+        self.expunge()
+    }
 }
 
 fn parse_tagged_line(text: &str, prefix: &str) -> Option<(bool, String)> {
@@ -519,6 +581,28 @@ pub fn save_sent_copy(config: &Config, raw: &[u8]) -> Result<Option<String>> {
         };
         client.append_message(&mailbox, raw)?;
         Ok(Some(mailbox))
+    })
+}
+
+pub fn move_message(
+    config: &Config,
+    mailbox: &str,
+    uid: u64,
+    target: &str,
+    delete: bool,
+) -> Result<()> {
+    with_session(config, |client| {
+        client.select_mailbox(mailbox, false)?;
+        let message_id = if delete {
+            client.fetch_summary(uid)?.message_id
+        } else {
+            String::new()
+        };
+        client.move_message(uid, target)?;
+        if delete && !message_id.is_empty() {
+            client.delete_in_mailbox(target, &message_id)?;
+        }
+        Ok(())
     })
 }
 
